@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paddy Burning & Air Quality 2022</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#000000;
+  --surface:#2a2a2a;
+  --border:#2a2a2a;
+  --text:#ffffff;
+  --muted:#5a5d68;
+}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Manrope',sans-serif;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+}
+
+/* ── LEGEND / FILTER BAR ── */
+.legend-bar{
+  display:flex;align-items:center;gap:12px;
+  padding:10px 24px;
+  flex-wrap:wrap;row-gap:8px;
+}
+.legend-title{
+  font-size:0.59rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:0.14em;color:var(--muted);white-space:nowrap;flex-shrink:0;
+}
+.filter-items{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;}
+
+/* ── CHIPS ── */
+.chip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 12px 4px 8px;
+  border-radius:999px;
+  border:1px solid rgba(255,255,255,0.12);
+  cursor:pointer;
+  font-family:'Manrope',sans-serif;font-size:0.63rem;font-weight:600;
+  color:rgba(255,255,255,0.38);
+  background:transparent;
+  transition:all 0.18s ease;user-select:none;white-space:nowrap;
+}
+.chip .dot{
+  width:8px;height:8px;border-radius:50%;flex-shrink:0;
+  opacity:0.45;transition:opacity 0.18s ease;
+}
+.chip.active{
+  color:rgba(255,255,255,0.88);
+  border-color:rgba(255,255,255,0.22);
+  background:rgba(255,255,255,0.07);
+}
+.chip.active .dot{opacity:1;}
+.chip:hover{border-color:rgba(255,255,255,0.2);color:rgba(255,255,255,0.65);}
+.reset-chip{
+  border-style:dashed;
+  border-color:rgba(255,255,255,0.2);
+  color:rgba(255,255,255,0.4);
+  margin-left:4px;
+}
+.reset-chip:hover{border-color:rgba(255,255,255,0.4);color:rgba(255,255,255,0.8);}
+
+/* ── CHART ── */
+.chart-wrap{flex:1;padding:20px 28px 28px;position:relative}
+#chart{display:block;width:100%;overflow:visible}
+
+/* ── TOOLTIP ── */
+#tooltip{
+  position:fixed;pointer-events:none;
+  background:rgba(15,16,18,0.97);
+  border:1px solid #252830;
+  border-radius:4px;
+  padding:12px 16px;
+  font-size:0.72rem;min-width:220px;
+  z-index:100;opacity:0;
+  transform:translateY(4px);
+  transition:opacity 0.12s ease,transform 0.12s ease;
+}
+#tooltip.visible{opacity:1;transform:translateY(0)}
+#tooltip .tt-date{
+  font-size:0.61rem;font-weight:700;
+  letter-spacing:0.1em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:9px;
+  padding-bottom:7px;border-bottom:1px solid #1e2126;
+}
+#tooltip .tt-row{
+  display:flex;justify-content:space-between;align-items:center;
+  gap:16px;margin-bottom:5px;
+}
+#tooltip .tt-label{color:var(--muted);font-weight:400;font-size:0.67rem}
+#tooltip .tt-val{font-weight:700;font-size:0.77rem}
+.tt-aqi-bar{margin-top:9px;height:3px;border-radius:2px;background:#1e2126;overflow:hidden}
+.tt-aqi-fill{height:100%;border-radius:2px}
+.tt-divider{height:1px;background:#1e2126;margin:9px 0 7px;}
+.tt-section-label{font-size:0.58rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:0.12em;color:var(--muted);margin-bottom:8px;}
+.tt-prow{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.tt-plabel{font-size:0.64rem;font-weight:600;color:rgba(255,255,255,0.45);width:36px;flex-shrink:0;}
+.tt-pbar-wrap{flex:1;height:5px;background:#1e2126;border-radius:3px;overflow:hidden;}
+.tt-pbar-fill{height:100%;border-radius:3px;transition:width 0.2s ease;}
+.tt-pval{font-size:0.62rem;font-weight:700;color:rgba(255,255,255,0.6);
+  width:52px;text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums;}
+</style>
+</head>
+<body>
+
+<div class="legend-bar">
+  <span class="legend-title">AQI Level</span>
+  <div class="filter-items">
+    <div class="chip active" data-band="0">
+      <span class="dot" style="background:#00E400"></span>Good (0–50)
+    </div>
+    <div class="chip active" data-band="1">
+      <span class="dot" style="background:#F4F43E"></span>Moderate (51–100)
+    </div>
+    <div class="chip active" data-band="2">
+      <span class="dot" style="background:#FF7E00"></span>Unhealthy for Sensitive (101–150)
+    </div>
+    <div class="chip active" data-band="3">
+      <span class="dot" style="background:#FF0000"></span>Unhealthy (151–200)
+    </div>
+    <div class="chip active" data-band="4">
+      <span class="dot" style="background:#8F3F97"></span>Very Unhealthy (201–300)
+    </div>
+    <div class="chip active" data-band="5">
+      <span class="dot" style="background:#7E0023"></span>Hazardous (301+)
+    </div>
+    <div class="chip reset-chip" id="resetChip">↺ Reset</div>
+  </div>
+</div>
+
+<div class="chart-wrap">
+  <svg id="chart"></svg>
+</div>
+
+<div id="tooltip">
+  <div class="tt-date" id="tt-date"></div>
+  <div class="tt-row"><span class="tt-label">AQI</span><span class="tt-val" id="tt-aqi"></span></div>
+  <div class="tt-row"><span class="tt-label">Burn Power</span><span class="tt-val" id="tt-power"></span></div>
+  <div class="tt-divider"></div>
+  <div class="tt-section-label">Pollutant Breakdown</div>
+  <div id="tt-pollutants"></div>
+</div>
+
+<script>
+const BANDS=[
+  {min:0,   max:50,  color:'#00E400', label:'Good'},
+  {min:51,  max:100, color:'#F4F43E', label:'Moderate'},
+  {min:101, max:150, color:'#FF7E00', label:'Unhealthy for Sensitive'},
+  {min:151, max:200, color:'#FF0000', label:'Unhealthy'},
+  {min:201, max:300, color:'#8F3F97', label:'Very Unhealthy'},
+  {min:301, max:Infinity, color:'#7E0023', label:'Hazardous'},
+];
+
+function aqiBand(v){
+  return BANDS.findIndex(b=>v>=b.min&&v<=b.max);
+}
+function aqiColor(v){ return BANDS[aqiBand(v)].color; }
+function aqiLabel(v){ return BANDS[aqiBand(v)].label; }
+
+// Active filter state — all on by default
+const active=new Set([0,1,2,3,4,5]);
+let trendVisible=true;
+
+// Opacity constants (fill-opacity, 0–1):
+// Default (active):  25% transparent → 0.75 opaque
+// Dimmed (inactive): 75% transparent → 0.25 opaque
+// Hover:             5%  transparent → 0.95 opaque
+const OP_ACTIVE = '0.75';
+const OP_DIM    = '0.10';
+const OP_HOVER  = '0.95';
+
+const ALL_BANDS=[0,1,2,3,4,5];
+const isAllActive=()=>ALL_BANDS.every(b=>active.has(b));
+
+function applyFilter(){
+  // Sync chip active state
+  document.querySelectorAll('.chip[data-band]').forEach(chip=>{
+    chip.classList.toggle('active', active.has(+chip.dataset.band));
+  });
+  // Show reset only when filtered
+  const resetEl=document.getElementById('resetChip');
+  if(resetEl) resetEl.style.display=isAllActive()?'none':'inline-flex';
+  // Sync bubble visibility
+  document.querySelectorAll('.bubble').forEach(bubble=>{
+    const b=+bubble.dataset.band;
+    bubble.setAttribute('fill-opacity', active.has(b)?OP_ACTIVE:OP_DIM);
+    bubble.style.pointerEvents=active.has(b)?'auto':'none';
+  });
+}
+
+function chipClick(i){
+  if(isAllActive()){
+    // Step 1: all active → solo the clicked one
+    active.clear();
+    active.add(i);
+  } else if(active.has(i)){
+    // Already selected → deselect it
+    active.delete(i);
+    // If nothing left, go back to all active
+    if(active.size===0) ALL_BANDS.forEach(b=>active.add(b));
+  } else {
+    // Not selected → add it (multiselect)
+    active.add(i);
+  }
+  applyFilter();
+}
+
+function resetFilter(){
+  active.clear();
+  ALL_BANDS.forEach(b=>active.add(b));
+  applyFilter();
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelectorAll('.chip[data-band]').forEach(chip=>{
+    chip.addEventListener('click',()=>chipClick(+chip.dataset.band));
+  });
+  const resetEl=document.getElementById('resetChip');
+  if(resetEl){
+    resetEl.style.display='none';
+    resetEl.addEventListener('click',resetFilter);
+  }
+});
+
+const CSV=`15,9,2022,15-Sep-22,Sept,Sep-15,0,4,19.67,23.61,4.82,6.81,0.33,57.35,62,89.4
+17,9,2022,17-Sep-22,Sept,Sep-17,0,6,25.87,69.23,6.87,7.05,0.6,51.51,54,6.7
+18,9,2022,18-Sep-22,Sept,Sep-18,1,7,36.82,116.51,8.56,7.26,0.8,54.97,92,50.7
+19,9,2022,19-Sep-22,Sept,Sep-19,0,1,41.78,170.47,11.51,7.21,1.08,34.21,140,155.2
+20,9,2022,20-Sep-22,Sept,Sep-20,0,2,55.26,111.58,8.44,1.96,1.05,13.1,131,61.7
+21,9,2022,21-Sep-22,Sept,Sep-21,0,3,43.81,78.44,8.33,1.68,0.86,8.14,84,310.5
+22,9,2022,22-Sep-22,Sept,Sep-22,0,4,31.21,53.27,6.22,1.62,0.78,8.78,51,152.7
+23,9,2022,23-Sep-22,Sept,Sep-23,0,5,16.23,31.51,7.62,9.59,0.47,18.43,31,11.3
+30,9,2022,30-Sep-22,Sept,Sep-30,0,5,40.81,163.14,11.73,9.91,0.75,11.28,133,112.4
+1,10,2022,1-Oct-22,Oct,Oct-01,0,6,35.11,155.49,9.17,9.93,0.68,9.39,139,266.9
+2,10,2022,2-Oct-22,Oct,Oct-02,1,7,33.73,150.88,10.09,9.97,0.53,11.24,141,530.5
+3,10,2022,3-Oct-22,Oct,Oct-03,0,1,25.56,114.08,9.11,10.01,0.44,13.73,107,684.9
+4,10,2022,4-Oct-22,Oct,Oct-04,0,2,39.29,139.4,11.23,10.14,0.63,9.87,118,391.6
+5,10,2022,5-Oct-22,Oct,Oct-05,1,3,41.3,170.61,12.77,10.52,0.78,9.62,150,975.1
+6,10,2022,6-Oct-22,Oct,Oct-06,0,4,22.96,80.04,7.39,2.55,0.58,18.54,109,535.9
+7,10,2022,7-Oct-22,Oct,Oct-07,0,5,11.91,29.62,6.3,10.34,0.39,5.7,35,241.5
+8,10,2022,8-Oct-22,Oct,Oct-08,0,6,13,25.73,4.28,10.51,0.39,58.1,81,100.7
+9,10,2022,9-Oct-22,Oct,Oct-09,1,7,9.39,13.07,3.09,10.57,0.27,93.33,100,20.6
+10,10,2022,10-Oct-22,Oct,Oct-10,0,1,19.69,36.63,5.04,1.32,0.33,11.13,19,34.2
+11,10,2022,11-Oct-22,Oct,Oct-11,0,2,19.98,66.91,10.89,10.66,0.63,34.88,45,247.3
+12,10,2022,12-Oct-22,Oct,Oct-12,0,3,24.46,95.25,3.97,10.76,0.61,10.32,94,538.6
+13,10,2022,13-Oct-22,Oct,Oct-13,0,4,21.96,101.32,3.01,10.77,0.54,16.31,97,729.1
+14,10,2022,14-Oct-22,Oct,Oct-14,0,5,26.86,140.33,3.49,10.77,0.64,22.95,115,994.9
+15,10,2022,15-Oct-22,Oct,Oct-15,0,6,36.46,190.7,3.84,10.79,0.65,20.99,138,154
+16,10,2022,16-Oct-22,Oct,Oct-16,1,7,39.76,197.91,3.95,10.98,0.65,20.25,184,573.4
+17,10,2022,17-Oct-22,Oct,Oct-17,0,1,46.12,244.02,4.51,11,0.7,17.79,185,724.9
+18,10,2022,18-Oct-22,Oct,Oct-18,0,2,41.46,236.88,4.77,11,0.83,9.93,200,849.8
+19,10,2022,19-Oct-22,Oct,Oct-19,0,3,42.35,310.08,5.64,12.1,2.97,14.83,74,987.3
+20,10,2022,20-Oct-22,Oct,Oct-20,0,4,64.6,356.38,12.65,13.51,1.53,24.4,101,957.8
+21,10,2022,21-Oct-22,Oct,Oct-21,0,5,71.07,261.79,28,13.85,1.37,20.51,246,934.3
+22,10,2022,22-Oct-22,Oct,Oct-22,0,6,142.46,245.64,29.58,14.18,0.9,27.44,262,1152.7
+23,10,2022,23-Oct-22,Oct,Oct-23,1,7,139.53,229.72,27.23,14.14,0.85,28.3,274,817.9
+24,10,2022,24-Oct-22,Oct,Oct-24,1,1,162.04,234.5,22.81,14.04,0.82,38.15,307,1109.1
+25,10,2022,25-Oct-22,Oct,Oct-25,0,2,146.62,228.11,19.79,14.06,0.77,38.51,289,316.3
+26,10,2022,26-Oct-22,Oct,Oct-26,0,3,147.07,246.48,24.65,14.14,1.17,30.55,285,1394.4
+27,10,2022,27-Oct-22,Oct,Oct-27,0,4,221.08,344.75,32.38,14.16,1.96,23.32,376,877.7
+28,10,2022,28-Oct-22,Oct,Oct-28,0,5,270.56,419.52,43.54,14.2,2.16,25.35,392,2008
+29,10,2022,29-Oct-22,Oct,Oct-29,0,6,271.03,403.53,39.14,14.23,1.83,21.41,424,1897.3
+30,10,2022,30-Oct-22,Oct,Oct-30,1,7,257.61,434.04,39.68,14.2,2.27,23.16,381,2192.3
+31,10,2022,31-Oct-22,Oct,Oct-31,0,1,286.46,520.95,51.09,14.99,2.86,14.66,409,926
+1,11,2022,1-Nov-22,Nov,Nov-01,0,2,184.09,502.55,91.09,13.73,3.4,10.71,434,1041.1
+2,11,2022,2-Nov-22,Nov,Nov-02,0,3,116.96,493.59,50.99,7.98,2.23,20.77,390,561.5
+3,11,2022,3-Nov-22,Nov,Nov-03,0,4,159.95,688.97,47.45,8.18,2.56,21.82,456,1325.5
+4,11,2022,4-Nov-22,Nov,Nov-04,0,5,145.8,648.8,67.76,9.7,3.42,28.22,451,956.3
+5,11,2022,5-Nov-22,Nov,Nov-05,0,6,92.46,391.37,54.99,7.22,2,23.34,376,1734.5
+6,11,2022,6-Nov-22,Nov,Nov-06,1,7,193.83,361.79,19.24,1.44,1.7,24.94,368,560.9
+7,11,2022,7-Nov-22,Nov,Nov-07,0,1,233.5,434.82,23.61,2.35,1.65,23.87,368,1112.2
+8,11,2022,8-Nov-22,Nov,Nov-08,1,2,269.14,427.73,14.73,1.37,1.28,15.29,403,228.3
+9,11,2022,9-Nov-22,Nov,Nov-09,0,3,127.67,280.92,20.11,2.36,1.27,29.35,292,864.1
+10,11,2022,10-Nov-22,Nov,Nov-10,0,4,131.76,415.99,27.19,4.53,1.66,31.99,317,2091.9
+11,11,2022,11-Nov-22,Nov,Nov-11,0,5,120,414.55,41.61,6.9,1.24,36.06,340,203.6
+12,11,2022,12-Nov-22,Nov,Nov-12,0,6,100.51,342.71,42.36,8.17,1.09,45.14,289,854.8
+13,11,2022,13-Nov-22,Nov,Nov-13,1,7,89.41,304.97,44.77,10.1,1.23,49.52,249,2011.2
+14,11,2022,14-Nov-22,Nov,Nov-14,0,1,96.59,350.87,55.49,11.88,2.87,47.86,319,431
+15,11,2022,15-Nov-22,Nov,Nov-15,0,2,69.63,244.25,50.08,9.16,1.07,36.35,200,383.7
+16,11,2022,16-Nov-22,Nov,Nov-16,0,3,61.99,214.26,43.65,9.12,0.7,49.24,211,1668.9
+17,11,2022,17-Nov-22,Nov,Nov-17,0,4,78.7,268.88,46.23,8.47,0.95,49.3,203,1211.5
+18,11,2022,18-Nov-22,Nov,Nov-18,0,5,89.22,321.54,51.54,8.89,1.21,46.32,268,1509.4
+19,11,2022,19-Nov-22,Nov,Nov-19,0,6,83.18,309.66,61.58,8.72,1.28,24.3,263,1063.3
+20,11,2022,20-Nov-22,Nov,Nov-20,1,7,87.25,317.33,62.95,8.83,1.08,12.19,278,891.5
+21,11,2022,21-Nov-22,Nov,Nov-21,0,1,74.62,271.87,56.62,9.34,0.9,12.89,246,1384.9
+22,11,2022,22-Nov-22,Nov,Nov-22,0,2,62.41,245.34,57.42,9.96,0.8,14.4,203,660.751
+23,11,2022,23-Nov-22,Nov,Nov-23,0,3,57.06,250.87,60.56,9.67,0.79,12.67,221,525.4
+24,11,2022,24-Nov-22,Nov,Nov-24,0,4,60.97,282.52,60.95,11.43,1.06,16.63,215,578.3
+25,11,2022,25-Nov-22,Nov,Nov-25,0,5,68.93,331.13,67.56,12.16,1.51,13.87,306,1442.5
+26,11,2022,26-Nov-22,Nov,Nov-26,0,6,77.94,360.48,66.49,11.4,1.12,17.97,296,982.8
+27,11,2022,27-Nov-22,Nov,Nov-27,1,7,75.94,329.99,69.23,10.21,1.27,13.11,288,458.2
+28,11,2022,28-Nov-22,Nov,Nov-28,0,1,74.82,362.38,68.45,12.88,1.7,13.4,308,1058.8
+29,11,2022,29-Nov-22,Nov,Nov-29,0,2,106.72,540.39,69.57,11.69,2.69,9.69,360,344
+30,11,2022,30-Nov-22,Nov,Nov-30,0,3,109.39,454.52,48.69,7.73,2.46,11.01,389,1411.7`;
+
+const data=CSV.trim().split('\n').map(line=>{
+  const c=line.split(',');
+  return{day:+c[0],month:+c[1],dateStr:c[3],monthStr:c[4],dateLabel:c[5],
+    pm25:+c[8],pm10:+c[9],no2:+c[10],so2:+c[11],co:+c[12],o3:+c[13],aqi:+c[14],power:+c[15]};
+}).sort((a,b)=>(a.month-b.month)||a.day-b.day);
+data.forEach((d,i)=>d.idx=i);
+
+const n=data.length;
+const maxPower=Math.max(...data.map(d=>d.power));
+const maxAQI=Math.max(...data.map(d=>d.aqi));
+const maxPM25=Math.max(...data.map(d=>d.pm25));
+
+// Per-pollutant maxima for normalising tooltip bars
+const POLLUTANTS=[
+  {key:'pm25', label:'PM2.5', unit:'µg/m³'},
+  {key:'pm10', label:'PM10',  unit:'µg/m³'},
+  {key:'o3',   label:'O₃',    unit:'ppb'  },
+  {key:'no2',  label:'NO₂',   unit:'ppb'  },
+  {key:'so2',  label:'SO₂',   unit:'ppb'  },
+  {key:'co',   label:'CO',    unit:'ppm'  },
+];
+const pollutantMax={};
+POLLUTANTS.forEach(p=>{ pollutantMax[p.key]=Math.max(...data.map(d=>d[p.key])); });
+
+function bubR(aqi){ return 4+(aqi/maxAQI)*24; }
+
+
+
+// Global scale refs
+let svgScales=null;
+
+const tooltip=document.getElementById('tooltip');
+function moveTooltip(e){
+  const vw=window.innerWidth,vh=window.innerHeight,tw=200,th=148;
+  let lx=e.clientX+18,ly=e.clientY-90;
+  if(lx+tw>vw-8) lx=e.clientX-tw-18;
+  if(ly+th>vh-8) ly=vh-th-8;
+  if(ly<8) ly=8;
+  tooltip.style.left=lx+'px';
+  tooltip.style.top=ly+'px';
+}
+
+function draw(){
+  const svgEl=document.getElementById('chart');
+  const W=svgEl.parentElement.getBoundingClientRect().width;
+  const H=Math.max(380,W*0.50);
+  const PAD={t:28,b:52,l:72,r:20};
+  const iw=W-PAD.l-PAD.r, ih=H-PAD.t-PAD.b;
+
+  svgEl.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svgEl.setAttribute('width',W);
+  svgEl.setAttribute('height',H);
+  svgEl.innerHTML='';
+
+  const ns='http://www.w3.org/2000/svg';
+  function el(tag,attrs,parent){
+    const e=document.createElementNS(ns,tag);
+    for(const[k,v]of Object.entries(attrs)) e.setAttribute(k,v);
+    (parent||svgEl).appendChild(e); return e;
+  }
+
+  const xS=i=>PAD.l+(i/(n-1))*iw;
+  const yS=v=>PAD.t+ih-(v/(maxPower*1.06))*ih;
+  svgScales={xS,yS};
+
+  // Month bands
+  const months=[...new Set(data.map(d=>d.monthStr))];
+  months.forEach((m,mi)=>{
+    const pts=data.filter(d=>d.monthStr===m);
+    const x0=xS(pts[0].idx), x1=xS(pts[pts.length-1].idx);
+    if(mi%2===0) el('rect',{x:x0,y:PAD.t,width:x1-x0,height:ih,fill:'rgba(255,255,255,0.025)'});
+    el('text',{x:(x0+x1)/2,y:PAD.t-9,'text-anchor':'middle',
+      'font-size':9,'font-family':'Manrope','font-weight':700,
+      fill:'rgba(255,255,255,0.6)','letter-spacing':3}).textContent=m.toUpperCase();
+  });
+
+  // Y grid
+  [0,500,1000,1500,2000,2500].forEach(v=>{
+    if(v>maxPower*1.06) return;
+    const y=yS(v);
+    el('line',{x1:PAD.l,y1:y,x2:PAD.l+iw,y2:y,stroke:'rgba(255,255,255,0.05)','stroke-width':1});
+    el('text',{x:PAD.l-10,y:y+4,'text-anchor':'end','font-size':9,
+      'font-family':'Manrope','font-weight':400,fill:'rgba(255,255,255,0.85)'}).textContent=v;
+  });
+
+  // Axes
+  el('line',{x1:PAD.l,y1:PAD.t,x2:PAD.l,y2:PAD.t+ih,stroke:'rgba(255,255,255,0.1)','stroke-width':1});
+  el('line',{x1:PAD.l,y1:PAD.t+ih,x2:PAD.l+iw,y2:PAD.t+ih,stroke:'rgba(255,255,255,0.1)','stroke-width':1});
+
+  // Y axis label
+  const yl=el('text',{x:13,y:PAD.t+ih/2,
+    transform:`rotate(-90,13,${PAD.t+ih/2})`,
+    'text-anchor':'middle','font-size':9,'font-family':'Manrope',
+    'font-weight':600,fill:'rgba(255,255,255,0.85)','letter-spacing':2});
+  yl.textContent='POWER GENERATED BY CROP RESIDUE BURNING';
+
+  // X labels
+  data.forEach((d,i)=>{
+    if(i%5!==0&&i!==n-1) return;
+    el('text',{x:xS(i),y:PAD.t+ih+17,'text-anchor':'middle','font-size':8,
+      'font-family':'Manrope','font-weight':400,fill:'rgba(255,255,255,0.85)'}).textContent=d.dateLabel;
+  });
+
+  // Crosshair
+  const crossV=el('line',{x1:0,y1:PAD.t,x2:0,y2:PAD.t+ih,
+    stroke:'rgba(255,255,255,0.15)','stroke-width':1,'stroke-dasharray':'3,3',opacity:0});
+  const crossH=el('line',{x1:PAD.l,y1:0,x2:PAD.l+iw,y2:0,
+    stroke:'rgba(255,255,255,0.15)','stroke-width':1,'stroke-dasharray':'3,3',opacity:0});
+
+  // Axis pills
+  const xPill=el('g',{opacity:0});
+  const xPillBg=el('rect',{rx:2,height:16,y:PAD.t+ih+4},xPill);
+  const xPillTxt=el('text',{'text-anchor':'middle','font-size':8,'font-family':'Manrope',
+    'font-weight':700,fill:'#0f1012',y:PAD.t+ih+15},xPill);
+  const yPill=el('g',{opacity:0});
+  const yPillBg=el('rect',{rx:2,height:16,x:2},yPill);
+  const yPillTxt=el('text',{'text-anchor':'middle','font-size':8,'font-family':'Manrope',
+    'font-weight':700,fill:'#0f1012'},yPill);
+
+  // Bubbles
+  data.forEach((d,i)=>{
+    const cx=xS(i), cy=yS(d.power);
+    const r=bubR(d.aqi);
+    const col=aqiColor(d.aqi);
+    const band=aqiBand(d.aqi);
+
+    const c=el('circle',{cx,cy,r:0,fill:col,
+      class:'bubble','data-band':band,
+      style:'cursor:pointer'});
+    // single outline ring, hidden until hover
+    const ring=el('circle',{cx,cy,r:0,fill:'none',
+      stroke:col,'stroke-width':1.5,opacity:0,
+      style:'pointer-events:none'});
+
+    setTimeout(()=>{
+      c.style.transition='r 0.45s cubic-bezier(0.34,1.56,0.64,1)';
+      c.setAttribute('r',r);
+      c.setAttribute('fill-opacity','0.75');
+    },50+i*16);
+
+    c.addEventListener('mouseenter',e=>{
+      if(!active.has(band)) return;
+      c.style.transition='r 0.12s ease';
+      c.setAttribute('r',r*1.4);
+      c.setAttribute('fill-opacity','0.95');
+      ring.setAttribute('r',r*1.4+5);
+      ring.setAttribute('stroke-opacity','0.7');
+      ring.setAttribute('opacity',1);
+
+      crossV.setAttribute('x1',cx);crossV.setAttribute('x2',cx);crossV.setAttribute('opacity',1);
+      crossH.setAttribute('y1',cy);crossH.setAttribute('y2',cy);crossH.setAttribute('opacity',1);
+
+      const pw=d.dateLabel.length*5.8+14;
+      xPillBg.setAttribute('x',cx-pw/2);xPillBg.setAttribute('width',pw);xPillBg.setAttribute('fill',col);
+      xPillTxt.setAttribute('x',cx);xPillTxt.textContent=d.dateLabel;
+      xPill.setAttribute('opacity',1);
+
+      const lbl=Math.round(d.power).toString();
+      const yw=lbl.length*6+14;
+      yPillBg.setAttribute('y',cy-8);yPillBg.setAttribute('width',yw);yPillBg.setAttribute('fill',col);
+      yPillTxt.setAttribute('x',2+yw/2);yPillTxt.setAttribute('y',cy+4);yPillTxt.textContent=lbl;
+      yPill.setAttribute('opacity',1);
+
+      document.getElementById('tt-date').textContent=`${d.dateLabel}  ·  ${aqiLabel(d.aqi)}`;
+      const aqiEl=document.getElementById('tt-aqi');
+      aqiEl.textContent=d.aqi; aqiEl.style.color=col;
+      document.getElementById('tt-power').textContent=`${d.power.toFixed(1)} MW`;
+
+      // Pollutant mini bars
+      const container=document.getElementById('tt-pollutants');
+      container.innerHTML=POLLUTANTS.map(p=>{
+        const val=d[p.key];
+        const pct=(val/pollutantMax[p.key]*100).toFixed(1);
+        const display=p.key==='co'?val.toFixed(2):val.toFixed(1);
+        return `<div class="tt-prow">
+          <span class="tt-plabel">${p.label}</span>
+          <div class="tt-pbar-wrap"><div class="tt-pbar-fill" style="width:${pct}%;background:rgba(255,255,255,0.55)"></div></div>
+          <span class="tt-pval">${display} ${p.unit}</span>
+        </div>`;
+      }).join('');
+
+      tooltip.classList.add('visible');
+      moveTooltip(e);
+    });
+    c.addEventListener('mousemove',moveTooltip);
+    c.addEventListener('mouseleave',()=>{
+      c.style.transition='r 0.18s ease';
+      c.setAttribute('r',r);
+      c.setAttribute('fill-opacity', active.has(band) ? OP_ACTIVE : OP_DIM);
+      ring.setAttribute('opacity',0);
+      crossV.setAttribute('opacity',0); crossH.setAttribute('opacity',0);
+      xPill.setAttribute('opacity',0); yPill.setAttribute('opacity',0);
+      tooltip.classList.remove('visible');
+    });
+    svgEl.appendChild(ring);
+  });
+
+  svgEl.appendChild(crossV); svgEl.appendChild(crossH);
+  svgEl.appendChild(xPill); svgEl.appendChild(yPill);
+
+  // Initial draw
+}
+
+draw();
+window.addEventListener('resize',()=>{ document.getElementById('chart').innerHTML=''; draw(); });
+</script>
+</body>
+</html>
